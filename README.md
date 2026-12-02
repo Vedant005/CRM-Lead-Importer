@@ -3,10 +3,23 @@
 [![Next.js](https://img.shields.io/badge/Next.js-15.1.0-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
 [![Tailwind CSS v4](https://img.shields.io/badge/Tailwind_CSS-v4.0-38bdf8?style=for-the-badge&logo=tailwind-css)](https://tailwindcss.com/)
 [![Node.js](https://img.shields.io/badge/Node.js-Express-green?style=for-the-badge&logo=node.js)](https://nodejs.org/)
-[![Groq AI](https://img.shields.io/badge/Groq_AI-Llama_3.3_70B-orange?style=for-the-badge&logo=fastapi)](https://groq.com/)
+[![Groq AI](https://img.shields.io/badge/Groq_AI-openai%2Fgpt--oss--120b-orange?style=for-the-badge&logo=fastapi)](https://groq.com/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.0-blue?style=for-the-badge&logo=typescript)](https://www.typescriptlang.org/)
 
+> **Turn any messy lead spreadsheet into clean CRM data—zero manual column mapping.**
+
 An enterprise-grade, **AI-powered lead ingestion & schema normalization system** built for **DataWeave CRM**. It seamlessly transforms messy, arbitrary CSV exports from Facebook Ads, Google Ads, Real Estate CRMs, Marketing Agencies, and unstructured spreadsheets into standardized, validated CRM leads with zero manual column mapping.
+
+---
+
+## Why This Exists
+
+Sales and RevOps teams waste hours manually renaming columns, splitting multi-phone cells, standardizing dates, and filtering junk rows before uploading ad exports into a CRM. Pure LLM wrappers often hallucinate enum values or fail on rate limits. **DataWeave AI** solves this with a **hybrid AI + deterministic guardrail pipeline**:
+
+- **Zero Column Mapping**: Infers arbitrary headers (`Mob`, `Cellular Phone`, `Primary Mail`, `Ad Campaign`) automatically.
+- **Deterministic Post-Processing (`sanitizeRecord`)**: Enforces strict phone digit stripping, `+` country code prefixes, enum fallbacks (`crm_status`, `data_source`), JS `Date` validation, and auto-skips rows missing both email and phone with clear audit reasons.
+- **Fault-Tolerant Batching (`withRetry`)**: Chunks large CSVs (15–30 rows/batch) with exponential backoff, jitter, and per-batch error isolation.
+- **1-Click Demo Mode**: Ships with 4 built-in benchmark CSVs so anyone can test the full pipeline in seconds.
 
 ---
 
@@ -171,7 +184,7 @@ csv_importor/
    ```env
    PORT=5000
    GROQ_API_KEY=gsk_your_groq_api_key_here
-   GROQ_MODEL=-openai/gpt-oss-120b
+   GROQ_MODEL=openai/gpt-oss-120b
    ```
 
 4. Run the verification test suite:
@@ -219,6 +232,12 @@ The application includes 4 pre-loaded benchmark datasets that can be tested dire
    - Features `meridian_tower`, `possession_time` ("Ready to Move"), alternate emails, and agent notes.
 4. **Messy Spreadsheets (`messy_leads_unstructured.csv`)**:
    - Contains rows with mixed date formats, multiple phone numbers (`9876... / 9876...`), and rows missing both email and phone (which test the automated skip logic).
+
+### 45-Second Showcase Walkthrough
+1. Click **Import Leads via CSV** on the **Lead Sources** dashboard and select **Messy Spreadsheets** (`messy_leads_unstructured.csv`).
+2. Inspect the instant raw CSV preview (`POST /api/preview` — zero AI latency).
+3. Click **Confirm & Process with AI** to run batched Groq extraction + deterministic sanitization (`POST /api/confirm`).
+4. Explore the **Manage Leads** dashboard: view KPI conversion cards, inspect multi-contact notes in the slide-over **Lead Detail Drawer**, audit excluded rows in the **Skipped** tab, and export clean CSV/JSON.
 
 ---
 
