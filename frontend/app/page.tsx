@@ -32,6 +32,7 @@ export default function Home() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [lastImportedFile, setLastImportedFile] = useState<string>("");
   const [activeSchemaId, setActiveSchemaId] = useState<string>("dataweave_crm_v1");
+  const [lastImportSchemaId, setLastImportSchemaId] = useState<string>("dataweave_crm_v1");
 
   // Auto-hide toast after 4s
   useEffect(() => {
@@ -47,6 +48,7 @@ export default function Home() {
     setImportedLeads(result.imported || []);
     setSkippedLeads(result.skipped || []);
     setLastImportedFile(filename);
+    setLastImportSchemaId(result.schemaId || activeSchemaId);
     setToastMessage(
       `Successfully processed ${result.totalProcessed} records (${result.importedCount} imported, ${result.skippedCount} skipped)`
     );
@@ -119,6 +121,7 @@ export default function Home() {
               onOpenImportModal={() => setIsImportModalOpen(true)}
               onSelectLead={setSelectedLead}
               importedFileName={lastImportedFile}
+              schemaId={lastImportSchemaId}
             />
           )}
 

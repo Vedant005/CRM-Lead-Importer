@@ -313,6 +313,27 @@ export const ConnectorsView: React.FC = () => {
         </pre>
       </div>
 
+      {/* Embeddable Widget SDK Card */}
+      <div className="bg-white border border-slate-200/80 rounded-2xl p-5 space-y-2">
+        <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+          Embeddable Drop-In Widget (@dataweave/widget)
+        </div>
+        <p className="text-xs text-slate-500">
+          Embed AI-powered CSV/Excel ingestion inside any React or SaaS application:
+        </p>
+        <pre className="text-[11px] bg-slate-950 text-sky-300 p-3 rounded-xl overflow-x-auto">
+{`import { DataWeaveImporter } from "@dataweave/widget";
+
+<DataWeaveImporter
+  apiBaseUrl="http://localhost:5000/api"
+  schemaId="generic_contacts_v1"
+  publishableKey="dw_pub_..."
+  redactPii={true}
+  onComplete={(res) => console.log("Imported:", res.imported)}
+/>`}
+        </pre>
+      </div>
+
       {deliveries.length > 0 && (
         <div className="bg-white border border-slate-200/80 rounded-2xl p-4 space-y-2">
           <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">

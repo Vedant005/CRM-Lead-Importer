@@ -24,6 +24,7 @@ interface ManageLeadsViewProps {
   onOpenImportModal: () => void;
   onSelectLead: (lead: (CRMLeadRecord & { _skip_reason?: string }) | null) => void;
   importedFileName?: string;
+  schemaId?: string;
 }
 
 export const ManageLeadsView: React.FC<ManageLeadsViewProps> = ({
@@ -32,6 +33,7 @@ export const ManageLeadsView: React.FC<ManageLeadsViewProps> = ({
   onOpenImportModal,
   onSelectLead,
   importedFileName,
+  schemaId = "dataweave_crm_v1",
 }) => {
   const [searchTerm, setSearchTerm] = useState("");
   const [activeTab, setActiveTab] = useState<"imported" | "skipped">("imported");
@@ -61,24 +63,28 @@ export const ManageLeadsView: React.FC<ManageLeadsViewProps> = ({
   // Filtered dataset
   const currentList = activeTab === "imported" ? importedLeads : skippedLeads;
 
+  const isCustomSchema = Boolean(schemaId && schemaId !== "dataweave_crm_v1");
+
+  const dynamicColumns = useMemo(() => {
+    const sample = currentList[0] || importedLeads[0];
+    if (!sample) return [];
+    return Object.keys(sample).filter((k) => !k.startsWith("_")).slice(0, 8);
+  }, [currentList, importedLeads]);
+
   const filteredLeads = useMemo(() => {
     return currentList.filter((lead) => {
-      // Search filter
       const term = searchTerm.toLowerCase().trim();
       const matchesSearch =
         !term ||
-        (lead.name && lead.name.toLowerCase().includes(term)) ||
-        (lead.email && lead.email.toLowerCase().includes(term)) ||
-        (lead.mobile_without_country_code &&
-          lead.mobile_without_country_code.includes(term)) ||
-        (lead.company && lead.company.toLowerCase().includes(term)) ||
-        (lead.city && lead.city.toLowerCase().includes(term));
+        Object.entries(lead).some(
+          ([k, v]) => !k.startsWith("_") && String(v ?? "").toLowerCase().includes(term)
+        );
 
-      // Status filter
+      if (isCustomSchema) return matchesSearch;
+
       const matchesStatus =
         statusFilter === "ALL" || lead.crm_status === statusFilter;
 
-      // Source filter
       const matchesSource =
         sourceFilter === "ALL" ||
         (sourceFilter === "NONE"
@@ -87,7 +93,7 @@ export const ManageLeadsView: React.FC<ManageLeadsViewProps> = ({
 
       return matchesSearch && matchesStatus && matchesSource;
     });
-  }, [currentList, searchTerm, statusFilter, sourceFilter]);
+  }, [currentList, searchTerm, statusFilter, sourceFilter, isCustomSchema]);
 
   const visibleLeads = filteredLeads.slice(0, visibleCount);
 
@@ -427,6 +433,38 @@ export const ManageLeadsView: React.FC<ManageLeadsViewProps> = ({
           </div>
         ) : (
           <div className="overflow-x-auto scrollbar-thin">
+            {isCustomSchema && dynamicColumns.length > 0 ? (
+              <table className="w-full text-left text-xs border-collapse min-w-[700px]">
+                <thead className="table-sticky-header">
+                  <tr className="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50/80">
+                    {dynamicColumns.map((col) => (
+                      <th key={col} className="px-3 sm:px-4 py-3 font-bold">
+                        {col.replace(/_/g, " ")}
+                      </th>
+                    ))}
+                    <th className="px-3 sm:px-4 py-3 font-bold text-right">ACTIONS</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-slate-700">
+                  {visibleLeads.map((row, idx) => (
+                    <tr
+                      key={idx}
+                      className="hover:bg-slate-50/80 transition-colors cursor-pointer"
+                      onClick={() => onSelectLead(row)}
+                    >
+                      {dynamicColumns.map((col) => (
+                        <td key={col} className="px-3 sm:px-4 py-3.5 truncate max-w-[200px]">
+                          {String((row as unknown as Record<string, unknown>)[col] ?? "—")}
+                        </td>
+                      ))}
+                      <td className="px-3 sm:px-4 py-3.5 text-right">
+                        <span className="text-[11px] font-semibold text-[#0f5c53]">Inspect</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
             <table className="w-full text-left text-xs border-collapse min-w-[700px]">
               <thead className="table-sticky-header">
                 <tr className="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50/80">
@@ -525,6 +563,7 @@ export const ManageLeadsView: React.FC<ManageLeadsViewProps> = ({
                 ))}
               </tbody>
             </table>
+            )}
           </div>
         )}
 
