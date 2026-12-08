@@ -4,6 +4,7 @@ import dotenv from "dotenv";
 import importRoutes from "./routes/import.js";
 import schemaRoutes from "./routes/schemas.js";
 import jobRoutes from "./routes/jobs.js";
+import connectorRoutes from "./routes/connectors.js";
 import { errorHandler } from "./middleware/error.js";
 import { initEngine } from "./services/engine.js";
 
@@ -33,6 +34,7 @@ app.get("/api/health", (_req, res) => {
 app.use("/api", importRoutes);
 app.use("/api", schemaRoutes);
 app.use("/api", jobRoutes);
+app.use("/api", connectorRoutes);
 app.use(errorHandler);
 
 initEngine().then(() => {
