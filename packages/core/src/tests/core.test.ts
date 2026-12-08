@@ -1,11 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import * as XLSX from "xlsx";
 import {
   BUILTIN_SCHEMAS,
   HybridPipeline,
   SchemaRegistry,
   applyTransformPipeline,
   parseDatasetFromString,
+  parseWorkbookBuffer,
   profileDataset,
   redactSampleRows,
 } from "../index.js";
@@ -80,4 +82,27 @@ test("HybridPipeline processes universal e-commerce schema offline (skipLlm=true
   assert.equal(res.imported[0].record.customer_email, "jane@example.com");
   assert.equal(res.imported[0].record.total_amount, 149.99);
   assert.equal(res.imported[0].record.fulfillment_status, "SHIPPED");
+});
+
+test("XLSX workbook parser and fuzzy deduplication work", async () => {
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.json_to_sheet([
+    { Name: "Alice", Email: "alice.smith@acme.com" },
+    { Name: "Alice S", Email: "alicesmith@acme.com" },
+  ]);
+  XLSX.utils.book_append_sheet(wb, ws, "Contacts");
+  const buf = XLSX.write(wb, { type: "buffer", bookType: "xlsx" }) as Buffer;
+
+  const parsed = parseWorkbookBuffer(buf);
+  assert.equal(parsed.format, "xlsx");
+  assert.equal(parsed.totalRows, 2);
+
+  const registry = new SchemaRegistry(BUILTIN_SCHEMAS);
+  const pipeline = new HybridPipeline(registry);
+  const res = await pipeline.execute(parsed.headers, parsed.rows, "generic_contacts_v1", {
+    skipLlm: true,
+    fuzzyDedupeThreshold: 0.9,
+  });
+  assert.equal(res.imported.length, 1);
+  assert.equal(res.metrics.dedupedCount, 1);
 });
