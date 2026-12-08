@@ -13,7 +13,8 @@
   },
   "scripts": {
     "build": "tsc",
-    "test": "node --test dist/tests/*.test.js"
+    "test": "node --test dist/tests/*.test.js",
+    "eval": "node dist/tests/evals/runEvals.js"
   },
   "dependencies": {
     "csv-parser": "^3.0.0",
