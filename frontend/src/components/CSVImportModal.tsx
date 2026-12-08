@@ -13,19 +13,21 @@ import {
   ArrowRight,
   RefreshCw,
 } from "lucide-react";
-import { PreviewData, ImportResult } from "../types/crm";
-import { uploadCSVFile, confirmCSVImport, loadSampleData } from "../lib/api";
+import { PreviewData, ImportResult, TargetSchema } from "../types/crm";
+import { uploadCSVFile, confirmCSVImport, loadSampleData, fetchSchemas } from "../lib/api";
 
 interface CSVImportModalProps {
   isOpen: boolean;
   onClose: () => void;
   onImportSuccess: (result: ImportResult, filename: string) => void;
+  defaultSchemaId?: string;
 }
 
 export const CSVImportModal: React.FC<CSVImportModalProps> = ({
   isOpen,
   onClose,
   onImportSuccess,
+  defaultSchemaId = "dataweave_crm_v1",
 }) => {
   const [isDragging, setIsDragging] = useState(false);
   const [isLoadingPreview, setIsLoadingPreview] = useState(false);
@@ -34,6 +36,20 @@ export const CSVImportModal: React.FC<CSVImportModalProps> = ({
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [progressStatus, setProgressStatus] = useState<string>("");
+  const [schemas, setSchemas] = useState<TargetSchema[]>([]);
+  const [selectedSchemaId, setSelectedSchemaId] = useState<string>(defaultSchemaId);
+
+  useEffect(() => {
+    setSelectedSchemaId(defaultSchemaId);
+  }, [defaultSchemaId]);
+
+  useEffect(() => {
+    if (isOpen) {
+      fetchSchemas().then((list) => {
+        if (list.length > 0) setSchemas(list);
+      });
+    }
+  }, [isOpen]);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -70,8 +86,9 @@ export const CSVImportModal: React.FC<CSVImportModalProps> = ({
   };
 
   const handleFileSelect = async (file: File) => {
-    if (!file.name.toLowerCase().endsWith(".csv")) {
-      setErrorMessage("Please select a valid CSV file (.csv format only).");
+    const allowed = [".csv", ".tsv", ".json", ".jsonl", ".ndjson"];
+    if (!allowed.some((ext) => file.name.toLowerCase().endsWith(ext))) {
+      setErrorMessage("Please select a valid .csv, .tsv, .json, or .jsonl file.");
       return;
     }
 
@@ -137,11 +154,12 @@ export const CSVImportModal: React.FC<CSVImportModalProps> = ({
     setProgressStatus("Connecting to Groq AI...");
 
     try {
-      setProgressStatus("Analyzing columns and batching rows...");
+      setProgressStatus("Running Hybrid AI mapping & normalization...");
       const result = await confirmCSVImport(
         previewData.headers,
         previewData.rows,
-        15
+        15,
+        selectedSchemaId
       );
 
       setProgressStatus("Mapping complete! Rendering leads...");
@@ -202,6 +220,23 @@ export const CSVImportModal: React.FC<CSVImportModalProps> = ({
 
         {/* Modal Body */}
         <div className="p-4 sm:p-6 overflow-y-auto space-y-4 sm:space-y-5 flex-1">
+          {schemas.length > 0 && (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
+              <span className="text-xs font-semibold text-slate-700">Target Schema</span>
+              <select
+                value={selectedSchemaId}
+                onChange={(e) => setSelectedSchemaId(e.target.value)}
+                disabled={isProcessingAI}
+                className="px-3 py-1.5 text-xs font-medium bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#0f5c53]"
+              >
+                {schemas.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} ({s.fields.length} fields)
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           {errorMessage && (
             <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-2xl text-xs font-medium text-rose-800 flex items-start gap-2.5">
               <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
