@@ -231,3 +231,68 @@ export async function resolveQuarantinedRow(
     throw new Error(json.errors?.join(", ") || json.message || "Validation failed");
   }
 }
+
+export interface SavedConnector {
+  id: string;
+  name: string;
+  connectorType: "webhook" | "hubspot" | "google_sheets" | "mcp_client";
+  config: Record<string, unknown>;
+}
+
+export interface DeliveryAttemptItem {
+  id: string;
+  jobId: string;
+  connectorType: string;
+  idempotencyKey: string;
+  success: boolean;
+  deliveredCount: number;
+  failedCount: number;
+  details?: string;
+  errors: string[];
+  createdAt: string;
+}
+
+export async function fetchConnectorsData(): Promise<{
+  connectors: SavedConnector[];
+  deliveries: DeliveryAttemptItem[];
+}> {
+  const res = await fetch(`${API_BASE_URL}/connectors`);
+  const data = await res.json();
+  return {
+    connectors: data.connectors || [],
+    deliveries: data.deliveries || [],
+  };
+}
+
+export async function saveConnectorConfig(input: {
+  name: string;
+  connectorType: string;
+  config: Record<string, unknown>;
+}): Promise<SavedConnector> {
+  const res = await fetch(`${API_BASE_URL}/connectors`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.success) throw new Error(data.message || "Failed to save connector");
+  return data.connector;
+}
+
+export async function deleteConnectorConfig(id: string): Promise<void> {
+  await fetch(`${API_BASE_URL}/connectors/${id}`, { method: "DELETE" });
+}
+
+export async function deliverJobToConnector(
+  jobId: string,
+  connectorId: string
+): Promise<{ success: boolean; delivery: any }> {
+  const res = await fetch(`${API_BASE_URL}/jobs/${jobId}/deliver`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ connectorId }),
+  });
+  const data = await res.json();
+  if (!res.ok && !data.delivery) throw new Error(data.message || "Delivery failed");
+  return data;
+}
