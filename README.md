@@ -1,297 +1,173 @@
-# DataWeave AI — Universal CSV to CRM Lead Importer
+# DataWeave Universal — AI Data Ingestion & Schema Normalization Platform
 
-[![Next.js](https://img.shields.io/badge/Next.js-15.1.0-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
+[![Next.js](https://img.shields.io/badge/Next.js-15.1-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.x-blue?style=for-the-badge&logo=typescript)](https://www.typescriptlang.org/)
+[![Prisma](https://img.shields.io/badge/Prisma-ORM-2D3748?style=for-the-badge&logo=prisma)](https://www.prisma.io/)
+[![MCP](https://img.shields.io/badge/MCP-Server%20%26%20Client-0f5c53?style=for-the-badge)](https://modelcontextprotocol.io/)
 [![Tailwind CSS v4](https://img.shields.io/badge/Tailwind_CSS-v4.0-38bdf8?style=for-the-badge&logo=tailwind-css)](https://tailwindcss.com/)
-[![Node.js](https://img.shields.io/badge/Node.js-Express-green?style=for-the-badge&logo=node.js)](https://nodejs.org/)
-[![Groq AI](https://img.shields.io/badge/Groq_AI-openai%2Fgpt--oss--120b-orange?style=for-the-badge&logo=fastapi)](https://groq.com/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.0-blue?style=for-the-badge&logo=typescript)](https://www.typescriptlang.org/)
 
-> **Turn any messy lead spreadsheet into clean CRM data—zero manual column mapping.**
+> **Turn any messy CSV, TSV, Excel (`.xlsx`/`.xls`), JSON, or JSONL dataset into validated, schema-normalized records—accessible via Web Studio, REST/SSE API, Dual MCP Server/Client, and an Embeddable React Widget.**
 
-An enterprise-grade, **AI-powered lead ingestion & schema normalization system** built for **DataWeave CRM**. It seamlessly transforms messy, arbitrary CSV exports from Facebook Ads, Google Ads, Real Estate CRMs, Marketing Agencies, and unstructured spreadsheets into standardized, validated CRM leads with zero manual column mapping.
+**DataWeave Universal** evolved from a single-schema CRM importer into a modular, TypeScript-first **universal data ingestion platform**. It combines a **Hybrid Tiered AI Pipeline** (one-shot AI column mapping + vectorized deterministic transforms + targeted LLM fallback) with **Prisma persistence**, **Server-Sent Events (SSE)** job streaming, a **Human-in-the-Loop (HITL) Quarantine Queue**, **pluggable destination connectors**, and **Model Context Protocol (MCP)** support.
 
 ---
 
-## Why This Exists
+## Core Architecture
 
-Sales and RevOps teams waste hours manually renaming columns, splitting multi-phone cells, standardizing dates, and filtering junk rows before uploading ad exports into a CRM. Pure LLM wrappers often hallucinate enum values or fail on rate limits. **DataWeave AI** solves this with a **hybrid AI + deterministic guardrail pipeline**:
-
-- **Zero Column Mapping**: Infers arbitrary headers (`Mob`, `Cellular Phone`, `Primary Mail`, `Ad Campaign`) automatically.
-- **Deterministic Post-Processing (`sanitizeRecord`)**: Enforces strict phone digit stripping, `+` country code prefixes, enum fallbacks (`crm_status`, `data_source`), JS `Date` validation, and auto-skips rows missing both email and phone with clear audit reasons.
-- **Fault-Tolerant Batching (`withRetry`)**: Chunks large CSVs (15–30 rows/batch) with exponential backoff, jitter, and per-batch error isolation.
-- **1-Click Demo Mode**: Ships with 4 built-in benchmark CSVs so anyone can test the full pipeline in seconds.
-
----
-
-## System Architecture & Visual Design
-
-```
-Raw CSV Upload (Any Format / Headers)
+```text
+Raw Upload (CSV / TSV / XLSX / XLS / JSON / JSONL)
    │
    ▼
-[Step 1: Frontend Drag & Drop / File Picker / 1-Click Samples]
+[Tier 0: Streaming Parser + Column Profiler + PII Detector + Mapping Memory]
    │
    ▼
-[Step 2: Instant Client/Server CSV Preview (No AI yet)]
+[Tier 1: One-Shot AI Mapping Plan (Headers + Sample Rows, Optional PII Redaction)]
    │
    ▼
-[Step 3: User Confirmation Trigger]
+[Tier 2: Deterministic Vectorized Transforms + Zod Schema Validation + Fuzzy Dedupe]
    │
-   ▼
-[Backend: Batch Processor + Groq LLM (openai/gpt-oss-120b)]
-   │
-   ├─► Intelligent Column Inference & Entity Extraction
-   ├─► Contact Isolation (Primary vs. Note Consolidation)
-   ├─► Status & Source Enum Normalization
-   ├─► JavaScript ISO Date Standardization
-   └─► Auto-Skip Rule Enforcement (Missing Phone + Email)
-   │
-   ▼
-[Step 4: Interactive Leads Dashboard + KPI Metrics + CSV/JSON Export]
+   ├──► Clean & Valid ──────────────────────────► Imported Records (Prisma + Connectors)
+   ├──► Missing Required Keys (Skip Rules) ─────► Skipped Audit Log
+   └──► Low Confidence / Validation Error ──────► [Tier 3: Targeted Row-Level LLM]
+                                                      │
+                                                      ├──► Resolved ──► Imported
+                                                      └──► Still Flagged ──► HITL Quarantine Queue
 ```
 
 ---
 
-## Key Features
+## Monorepo Structure
 
-### 1. Intelligent AI Extraction & Field Inference
-- **Zero Configuration**: Handles arbitrary column headers (e.g., `Customer Phone`, `Mob`, `Phone No`, `Primary Mail`, `Electronic Mail`, `Ad Campaign`).
-- **Target DataWeave CRM Schema**:
-  | CRM Field | Description & Normalization Rule |
-  | :--- | :--- |
-  | `created_at` | ISO 8601 string compatible with `new Date(created_at)` |
-  | `name` | Lead Full Name / Prospect Name |
-  | `email` | Primary valid email address |
-  | `country_code` | Dialing code with `+` prefix (e.g. `+91`, `+1`) |
-  | `mobile_without_country_code` | Digits-only local mobile number |
-  | `company` | Organization / Business name |
-  | `city`, `state`, `country` | Normalized geographical location fields |
-  | `lead_owner` | Assigned sales agent or representative email/name |
-  | `crm_status` | Strictly normalized to: `GOOD_LEAD_FOLLOW_UP`, `DID_NOT_CONNECT`, `BAD_LEAD`, or `SALE_DONE` |
-  | `data_source` | Strictly matched to: `leads_on_demand`, `meridian_tower`, `eden_park`, `varah_swamy`, `sarjapur_plots`, or `""` |
-  | `possession_time` | Real estate possession timeline (e.g. "Ready to Move", "Dec 2026") |
-  | `description` | Additional project details / ad requirements |
-  | `crm_note` | Consolidated follow-up remarks, alternate emails, and alternate phone numbers |
-
-### 2. Advanced Rule Enforcement & Sanitization
-- **Multi-Contact Splitting**: Retains the first primary phone and email in their respective fields while seamlessly appending all alternate numbers and secondary emails into `crm_note`.
-- **Automatic Invalidation (Skip Rule)**: Records lacking **both** an email address and a mobile number are automatically skipped and categorized with clear audit reasons.
-- **Fail-Safe Post-Processor**: Strict schema validation ensures that any minor deviations in LLM output are sanitized into valid enums before rendering.
-
-### 3. Modern, Responsive Frontend (Tailwind CSS v4)
-- **4-Step Guided Ingestion Workflow**:
-  - **Step 1**: Interactive Drag & Drop zone with file picker and template download.
-  - **Step 2**: Instant raw CSV preview with sticky table headers and row counts (no AI latency).
-  - **Step 3**: Interactive confirmation with real-time progress indicators during AI batching.
-  - **Step 4**: Full results dashboard featuring KPI metric cards, status pill indicators, search filters, and single-click CSV/JSON export.
-- **Lead Detail Drawer**: Slide-over drawer to inspect every CRM lead, full contact history, and copy raw JSON records.
-- **Mobile & Tablet Responsive**: Responsive sidebar with slide-over drawer, sticky mobile navigation, and backdrop-click dismissibility on all modals.
-
----
-
-##  Tech Stack
-
-### Frontend
-- **Framework**: [Next.js 15 (App Router)](https://nextjs.org/)
-- **UI & Styling**: [Tailwind CSS v4](https://tailwindcss.com/)
-- **Icons**: [Lucide React](https://lucide.dev/)
-- **Language**: TypeScript
-
-### Backend
-- **Runtime**: Node.js (ES Modules)
-- **Server**: [Express 5](https://expressjs.com/)
-- **File Uploads**: [Multer](https://github.com/expressjs/multer)
-- **CSV Parser**: [csv-parser](https://github.com/mafintosh/csv-parser) (with stream support, BOM stripping, and automatic cleanup)
-- **AI Engine**: [Groq Cloud SDK](https://console.groq.com/) using `openai/gpt-oss-120b` (high throughput & ultra-low latency)
-
----
-
-##  Repository Structure
-
-```tree
+```text
 csv_importor/
-├── backend/
-│   ├── config/
-│   │   └── groq.config.js          # Groq SDK initialization & client configuration
-│   ├── controller/
-│   │   └── upload.js               # CSV upload preview & AI batch confirmation controllers
-│   ├── middleware/
-│   │   ├── error.js                # Centralized global error handling middleware
-│   │   └── multer.js               # File upload middleware with CSV validation
-│   ├── routes/
-│   │   └── import.js               # Express API endpoints (/preview, /confirm, /samples)
-│   ├── sample_data/                # Benchmark test datasets
-│   │   ├── facebook_leads.csv
-│   │   ├── google_ads_export.csv
-│   │   ├── real_estate_crm.csv
-│   │   └── messy_leads_unstructured.csv
-│   ├── services/
-│   │   ├── aiImporter.js           # Groq prompt engineering & schema sanitization
-│   │   └── csv.js                  # Stream-based CSV parser with BOM handling
-│   ├── utils/
-│   │   └── batchProcessor.js       # Chunking utility & exponential backoff retry handler
-│   ├── app.js                      # Express server entry point
-│   ├── package.json
-│   └── test_ai.js                  # Automated verification test suite
-│
-├── frontend/
-│   ├── app/
-│   │   ├── globals.css             # Tailwind v4 theme variables & custom scrollbar styles
-│   │   ├── layout.tsx              # Root HTML structure and metadata
-│   │   └── page.tsx                # Main single-page application & state coordinator
-│   ├── src/
-│   │   ├── components/
-│   │   │   ├── CSVImportModal.tsx    # Drag-and-drop upload modal & raw preview table
-│   │   │   ├── LeadDetailDrawer.tsx  # Slide-over record inspector & JSON exporter
-│   │   │   ├── LeadSourcesView.tsx   # Lead channels dashboard & quick import triggers
-│   │   │   ├── ManageLeadsView.tsx   # Leads table, search, KPI cards & export tools
-│   │   │   └── Sidebar.tsx           # Desktop and mobile responsive navigation sidebar
-│   │   ├── lib/
-│   │   │   └── api.ts              # Fetch client for backend API communication
-│   │   └── types/
-│   │       └── crm.ts              # TypeScript interfaces for CRM entities
-│   ├── package.json
-│   ├── postcss.config.mjs
-│   └── tsconfig.json
-│
-└── README.md
+├── packages/
+│   ├── core/               # @dataweave/core — SchemaRegistry (Zod), HybridPipeline, ModelRouter,
+│   │                       #   multi-format parsers (CSV/TSV/XLSX/JSON/JSONL), profiler, PII redaction,
+│   │                       #   deterministic transforms, Levenshtein fuzzy dedupe, & AI eval suite
+│   ├── connectors/         # @dataweave/connectors — Webhook (HMAC-SHA256), HubSpot CRM,
+│   │                       #   Google Sheets, & External MCP Client Connector
+│   └── widget/             # @dataweave/widget — Embeddable <DataWeaveImporter /> React SDK
+├── apps/
+│   └── mcp/                # @dataweave/mcp — Dual-transport MCP Server (stdio & Streamable HTTP)
+├── backend/                # TypeScript + Express 5 + Prisma ORM (SQLite/PostgreSQL) + SSE Queue
+│   ├── prisma/schema.prisma
+│   ├── sample_data/        # 4 benchmark CSV datasets
+│   └── src/
+├── frontend/               # Next.js 15 + Tailwind v4 Web Studio (Schema Studio, Jobs & HITL, Connectors)
+├── pnpm-workspace.yaml
+└── package.json
 ```
 
 ---
 
-##  Getting Started
+## Key Capabilities
+
+### 1. Universal Schema Studio & Runtime Zod Validation (`@dataweave/core`)
+- **Built-in Presets**: `dataweave_crm_v1` (backward-compatible 15-field CRM schema), `generic_contacts_v1`, and `ecommerce_orders_v1`.
+- **Custom Schemas & JSON Inference**: Create schemas visually in the **CRM Fields / Schema Studio** tab or generate one automatically from any sample JSON object (`POST /api/schemas/infer`).
+- **Skip & Dedupe Rules**: Enforce `require_any_of` / `require_all_of` skip rules and exact or Levenshtein fuzzy deduplication (`fuzzyDedupeThreshold`).
+
+### 2. Hybrid Tiered AI Pipeline & Multi-Provider `ModelRouter`
+- **Token-Efficient**: Instead of sending every row to an LLM, Tier 1 infers a `MappingPlan` from headers + 6 sample rows (with optional **PII redaction**). Clean columns run locally in Tier 2; only messy/failing rows hit Tier 3.
+- **Mapping Memory**: Approved `MappingPlan`s are cached in Prisma by `schemaId + headerSignature` for instant reuse.
+- **Provider Fallback**: Supports **Groq**, **OpenAI**, **Google Gemini**, and **Anthropic** via environment variables with exponential-backoff retries.
+
+### 3. Async Jobs, SSE Streaming & HITL Quarantine (`backend/` + `frontend/`)
+- **Non-Blocking Ingestion**: `POST /api/jobs` enqueues work asynchronously and streams real-time progress (`profiling`, `planning`, `transforming`, `llm_fallback`, `complete`) over `GET /api/jobs/:id/events` (SSE).
+- **Prisma Persistence**: Stores `TargetSchemaRecord`, `MappingMemory`, `ImportJob`, `NormalizedRow`, `QuarantinedRow`, `ConnectorSetting`, and `DeliveryAttempt`.
+- **HITL Quarantine Queue**: Inspect low-confidence or validation-failed rows in the **Dashboard** tab, edit fields inline, and approve them into clean records (`PATCH /api/jobs/:id/quarantine/:rowId`).
+
+### 4. Dual MCP Support (`@dataweave/mcp` + `McpClientConnector`)
+- **MCP Server (`apps/mcp`)**: Supports `stdio` (default) and Streamable HTTP (`--http` on port `5050` `/mcp`).
+  - **Tools**: `profile_csv`, `infer_target_schema`, `plan_mapping`, `normalize_dataset`, `deliver_to_connector`.
+  - **Resources**: `schema://presets`.
+- **MCP Client Connector**: Push normalized batches directly to external HTTP MCP servers via JSON-RPC `tools/call`.
+
+### 5. Destination Connectors & Embeddable Widget
+- **Connectors (`@dataweave/connectors`)**: Signed Webhooks (`X-DataWeave-Signature` + `X-DataWeave-Idempotency-Key`), HubSpot CRM v3, Google Sheets v4, and External MCP Servers.
+- **Drop-In Widget (`@dataweave/widget`)**: Embed `<DataWeaveImporter />` in any React app with scoped publishable keys (`POST /api/keys` -> `dw_pub_...`) and `window.postMessage` completion events.
+
+---
+
+## Getting Started
 
 ### Prerequisites
-- **Node.js**: v18.0.0 or higher
-- **pnpm**: v9.0.0 or higher (or `npm` / `yarn`)
-- **Groq API Key**: Obtain a free API key from [Groq Console](https://console.groq.com/keys)
+- **Node.js**: v22.0.0+
+- **pnpm**: v10.x
+- **LLM API Key** (optional—offline heuristic mode works without a key): Set `GROQ_API_KEY` (or `OPENAI_API_KEY`, `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`) in `backend/.env`.
+
+### 1. Install & Build All Workspace Packages
+From the repository root:
+```bash
+pnpm install
+pnpm build
+```
+
+### 2. Configure `backend/.env`
+```env
+PORT=5000
+GROQ_API_KEY=gsk_your_groq_api_key_here
+GROQ_MODEL=openai/gpt-oss-120b
+DATABASE_URL="file:./dev.db"
+```
+*(SQLite tables are auto-initialized on startup via `PrismaStore.ensureTables()`, or you can switch `provider` in `backend/prisma/schema.prisma` to `"postgresql"` for production.)*
+
+### 3. Start Development Servers
+```bash
+# Terminal 1 — TypeScript Express + Prisma API (http://localhost:5000)
+pnpm dev:api
+
+# Terminal 2 — Next.js 15 Web Studio (http://localhost:3000)
+pnpm dev:web
+```
+
+### 4. Connect the MCP Server (Claude Desktop / Cursor / Antigravity)
+```json
+{
+  "mcpServers": {
+    "dataweave": {
+      "command": "node",
+      "args": ["apps/mcp/dist/server.js"]
+    }
+  }
+}
+```
+Or run over Streamable HTTP:
+```bash
+pnpm --filter @dataweave/mcp start:http
+```
 
 ---
 
-### 1. Backend Setup
+## Testing & AI Evals
 
-1. Open a terminal and navigate to the `backend` folder:
-   ```bash
-   cd backend
-   ```
+Run all unit, integration, MCP, and backend tests from the root:
+```bash
+pnpm test
+```
 
-2. Install dependencies:
-   ```bash
-   pnpm install
-   ```
-
-3. Configure environment variables in `backend/.env`:
-   ```env
-   PORT=5000
-   GROQ_API_KEY=gsk_your_groq_api_key_here
-   GROQ_MODEL=openai/gpt-oss-120b
-   ```
-
-4. Run the verification test suite:
-   ```bash
-   node test_ai.js
-   ```
-
-5. Start the backend development server:
-   ```bash
-   pnpm run dev
-   ```
-   *The backend will start on `http://localhost:5000`.*
-
----
-
-### 2. Frontend Setup
-
-1. Open a new terminal and navigate to the `frontend` folder:
-   ```bash
-   cd frontend
-   ```
-
-2. Install dependencies:
-   ```bash
-   pnpm install
-   ```
-
-3. Start the Next.js development server:
-   ```bash
-   pnpm run dev
-   ```
-   *The frontend web application will start on `http://localhost:3000`.*
-
----
-
-## Testing with Sample Datasets
-
-The application includes 4 pre-loaded benchmark datasets that can be tested directly from the UI with a single click:
-
-1. **Facebook Leads (`facebook_leads.csv`)**:
-   - Contains custom ad column names: `full_name`, `phone_number`, `ad_name`, `campaign_source`.
-2. **Google Ads Export (`google_ads_export.csv`)**:
-   - Headers: `Timestamp`, `Customer Name`, `Cellular Phone`, `Organization`, `Assigned Rep`.
-3. **Real Estate CRM (`real_estate_crm.csv`)**:
-   - Features `meridian_tower`, `possession_time` ("Ready to Move"), alternate emails, and agent notes.
-4. **Messy Spreadsheets (`messy_leads_unstructured.csv`)**:
-   - Contains rows with mixed date formats, multiple phone numbers (`9876... / 9876...`), and rows missing both email and phone (which test the automated skip logic).
-
-### 45-Second Showcase Walkthrough
-1. Click **Import Leads via CSV** on the **Lead Sources** dashboard and select **Messy Spreadsheets** (`messy_leads_unstructured.csv`).
-2. Inspect the instant raw CSV preview (`POST /api/preview` — zero AI latency).
-3. Click **Confirm & Process with AI** to run batched Groq extraction + deterministic sanitization (`POST /api/confirm`).
-4. Explore the **Manage Leads** dashboard: view KPI conversion cards, inspect multi-contact notes in the slide-over **Lead Detail Drawer**, audit excluded rows in the **Skipped** tab, and export clean CSV/JSON.
+Run the AI Eval Suite against all 4 benchmark datasets in `backend/sample_data/`:
+```bash
+pnpm eval
+```
 
 ---
 
 ## API Reference
 
-### `POST /api/preview`
-- **Description**: Uploads a CSV file and returns column headers and first 10 rows for client preview.
-- **Body**: `multipart/form-data` with `file` field.
-
-### `POST /api/confirm`
-- **Description**: Sends raw CSV headers and rows to Groq AI in optimized batches for extraction and normalization.
-- **Body**:
-  ```json
-  {
-    "headers": ["Name", "Contact", "Email", "Status"],
-    "rows": [{ "Name": "John Doe", "Contact": "9876543210", "Email": "john@test.com", "Status": "Interested" }],
-    "batchSize": 15
-  }
-  ```
-- **Response**:
-  ```json
-  {
-    "success": true,
-    "totalProcessed": 1,
-    "importedCount": 1,
-    "skippedCount": 0,
-    "imported": [
-      {
-        "created_at": "2026-05-13 14:20:48",
-        "name": "John Doe",
-        "email": "john@test.com",
-        "country_code": "+91",
-        "mobile_without_country_code": "9876543210",
-        "crm_status": "GOOD_LEAD_FOLLOW_UP",
-        "crm_note": "",
-        "data_source": ""
-      }
-    ],
-    "skipped": []
-  }
-  ```
-
-### `GET /api/samples`
-- **Description**: Lists all available preloaded sample datasets.
-
-### `GET /api/samples/:sampleName`
-- **Description**: Loads and parses a specific sample CSV file.
-
-### `GET /api/health`
-- **Description**: Health check endpoint returning backend status and active LLM configuration.
-
----
-
-## Security & Best Practices
-- **Streaming Uploads**: Temporary files uploaded via Multer are parsed and cleaned from the server disk immediately after processing.
-- **Rate Limit Resilience**: Groq API calls are wrapped in an exponential backoff retry handler to gracefully handle high concurrency and temporary API rate limits (`HTTP 429`).
-- **CORS & Payload Limits**: Explicit CORS origin policies and `50mb` payload parsing limits.
+| Method & Endpoint | Description |
+| :--- | :--- |
+| `GET /api/health` | Service health & active LLM provider status |
+| `POST /api/preview` | Upload `.csv`, `.tsv`, `.xlsx`, `.xls`, `.json`, or `.jsonl` for instant preview + column profile |
+| `POST /api/confirm` | Synchronous normalization for a `schemaId` (defaults to `dataweave_crm_v1`) |
+| `POST /api/jobs` | Enqueue an async normalization job (returns `202` + `eventsUrl`) |
+| `GET /api/jobs` | List recent persisted import jobs and metrics |
+| `GET /api/jobs/:id` | Fetch job details, normalized rows, and quarantined rows |
+| `GET /api/jobs/:id/events` | Stream real-time job progress via Server-Sent Events (SSE) |
+| `PATCH /api/jobs/:id/quarantine/:rowId` | Validate and approve an edited quarantined row |
+| `GET / POST / PUT / DELETE /api/schemas` | Manage registered `TargetSchema` definitions |
+| `POST /api/schemas/infer` | Infer a `TargetSchema` from a sample JSON object |
+| `GET / POST / DELETE /api/connectors` | Manage saved destination connector configurations |
+| `POST /api/jobs/:id/deliver` | Deliver a job's normalized rows to a destination connector |
+| `POST /api/keys` | Generate a scoped `dw_pub_...` publishable key for `@dataweave/widget` |
+| `GET /api/samples` & `GET /api/samples/:name` | List and load built-in benchmark CSVs |
