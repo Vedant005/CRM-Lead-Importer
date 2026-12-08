@@ -1,5 +1,6 @@
 import { Router } from "express";
 import {
+  createPublishableKey,
   deleteConnector,
   deliverJobToConnector,
   listConnectorTypes,
@@ -9,6 +10,7 @@ import {
 
 const router = Router();
 
+router.post("/keys", createPublishableKey);
 router.get("/connectors/types", listConnectorTypes);
 router.get("/connectors", listSavedConnectors);
 router.post("/connectors", saveConnector);
