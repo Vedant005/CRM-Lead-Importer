@@ -67,3 +67,25 @@ model QuarantinedRow {
   resolved    Boolean   @default(false)
   job         ImportJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
 }
+
+model ConnectorSetting {
+  id            String   @id
+  name          String
+  connectorType String
+  configJson    String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model DeliveryAttempt {
+  id             String   @id @default(cuid())
+  jobId          String
+  connectorType  String
+  idempotencyKey String
+  success        Boolean
+  deliveredCount Int
+  failedCount    Int
+  details        String?
+  errorsJson     String?
+  createdAt      DateTime @default(now())
+}
