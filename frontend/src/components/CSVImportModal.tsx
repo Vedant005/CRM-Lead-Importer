@@ -14,7 +14,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { PreviewData, ImportResult, TargetSchema } from "../types/crm";
-import { uploadCSVFile, confirmCSVImport, loadSampleData, fetchSchemas } from "../lib/api";
+import { uploadCSVFile, startAsyncImport, loadSampleData, fetchSchemas } from "../lib/api";
 
 interface CSVImportModalProps {
   isOpen: boolean;
@@ -38,6 +38,7 @@ export const CSVImportModal: React.FC<CSVImportModalProps> = ({
   const [progressStatus, setProgressStatus] = useState<string>("");
   const [schemas, setSchemas] = useState<TargetSchema[]>([]);
   const [selectedSchemaId, setSelectedSchemaId] = useState<string>(defaultSchemaId);
+  const [redactPii, setRedactPii] = useState<boolean>(false);
 
   useEffect(() => {
     setSelectedSchemaId(defaultSchemaId);
@@ -154,15 +155,17 @@ export const CSVImportModal: React.FC<CSVImportModalProps> = ({
     setProgressStatus("Connecting to Groq AI...");
 
     try {
-      setProgressStatus("Running Hybrid AI mapping & normalization...");
-      const result = await confirmCSVImport(
+      setProgressStatus("Enqueueing async job & streaming SSE progress...");
+      const result = await startAsyncImport(
         previewData.headers,
         previewData.rows,
-        15,
-        selectedSchemaId
+        selectedSchemaId,
+        previewData.filename,
+        redactPii,
+        (msg) => setProgressStatus(msg)
       );
 
-      setProgressStatus("Mapping complete! Rendering leads...");
+      setProgressStatus("Mapping complete! Rendering records...");
       onImportSuccess(result, previewData.filename);
       onClose();
     } catch (err: any) {
@@ -235,6 +238,15 @@ export const CSVImportModal: React.FC<CSVImportModalProps> = ({
                   </option>
                 ))}
               </select>
+              <label className="flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={redactPii}
+                  onChange={(e) => setRedactPii(e.target.checked)}
+                  disabled={isProcessingAI}
+                />
+                Redact PII before AI
+              </label>
             </div>
           )}
           {errorMessage && (

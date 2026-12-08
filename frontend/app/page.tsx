@@ -7,6 +7,7 @@ import { ManageLeadsView } from "../src/components/ManageLeadsView";
 import { CSVImportModal } from "../src/components/CSVImportModal";
 import { LeadDetailDrawer } from "../src/components/LeadDetailDrawer";
 import { SchemaBuilderView } from "../src/components/SchemaBuilderView";
+import { JobsAndQuarantineView } from "../src/components/JobsAndQuarantineView";
 import { CRMLeadRecord, ImportResult } from "../src/types/crm";
 import {
   CheckCircle2,
@@ -120,6 +121,8 @@ export default function Home() {
             />
           )}
 
+          {activeTab === "dashboard" && <JobsAndQuarantineView />}
+
           {activeTab === "crm-fields" && (
             <SchemaBuilderView
               onSelectSchemaForImport={(schemaId) => {
@@ -129,7 +132,7 @@ export default function Home() {
             />
           )}
 
-          {activeTab !== "lead-sources" && activeTab !== "manage-leads" && activeTab !== "crm-fields" && (
+          {activeTab !== "lead-sources" && activeTab !== "manage-leads" && activeTab !== "crm-fields" && activeTab !== "dashboard" && (
             <div className="bg-white border border-slate-200/80 rounded-2xl p-8 sm:p-12 text-center max-w-xl mx-auto my-6 sm:my-12">
               <div className="w-12 h-12 rounded-2xl bg-teal-50 text-[#0f5c53] flex items-center justify-center mx-auto mb-3">
                 <Sparkles className="w-6 h-6" />
