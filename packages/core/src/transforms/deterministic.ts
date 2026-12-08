@@ -145,14 +145,43 @@ export function applyTransformPipeline(
   return current;
 }
 
+function levenshtein(a: string, b: string): number {
+  const m = a.length;
+  const n = b.length;
+  if (m === 0) return n;
+  if (n === 0) return m;
+  const dp: number[] = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) {
+    let prev = i - 1;
+    dp[0] = i;
+    for (let j = 1; j <= n; j++) {
+      const temp = dp[j];
+      dp[j] = a[i - 1] === b[j - 1] ? prev : 1 + Math.min(prev, dp[j], dp[j - 1]);
+      prev = temp;
+    }
+  }
+  return dp[n];
+}
+
+export function stringSimilarity(a: string, b: string): number {
+  const s1 = a.trim().toLowerCase();
+  const s2 = b.trim().toLowerCase();
+  if (!s1 && !s2) return 1;
+  const maxLen = Math.max(s1.length, s2.length);
+  if (maxLen === 0) return 1;
+  return 1 - levenshtein(s1, s2) / maxLen;
+}
+
 export function dedupeRecords<T extends { record: Record<string, unknown> }>(
   items: T[],
-  schema: TargetSchema
+  schema: TargetSchema,
+  fuzzyThreshold?: number
 ): { unique: T[]; dedupedCount: number } {
   const keys = schema.dedupeKey;
   if (!keys || keys.length === 0) return { unique: items, dedupedCount: 0 };
 
   const seen = new Set<string>();
+  const seenSignatures: string[] = [];
   const unique: T[] = [];
   let dedupedCount = 0;
 
@@ -166,6 +195,14 @@ export function dedupeRecords<T extends { record: Record<string, unknown> }>(
     if (seen.has(sig)) {
       dedupedCount++;
       continue;
+    }
+    if (fuzzyThreshold && fuzzyThreshold > 0 && fuzzyThreshold < 1) {
+      const isFuzzyDup = seenSignatures.some((prev) => stringSimilarity(prev, sig) >= fuzzyThreshold);
+      if (isFuzzyDup) {
+        dedupedCount++;
+        continue;
+      }
+      seenSignatures.push(sig);
     }
     seen.add(sig);
     unique.push(item);
