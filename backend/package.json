@@ -1,19 +1,23 @@
 {
   "name": "backend",
-  "version": "1.0.0",
-  "description": "AI-Powered CSV to CRM Lead Importer Backend",
+  "version": "2.0.0",
+  "description": "AI-Powered Universal Data Ingestion & CRM Importer Backend (TypeScript + Prisma)",
   "type": "module",
-  "main": "app.js",
+  "main": "./dist/app.js",
   "scripts": {
-    "test": "node test_ai.js",
-    "dev": "nodemon app.js",
-    "start": "node app.js"
+    "build": "prisma generate && tsc",
+    "dev": "tsx watch src/app.ts",
+    "start": "node dist/app.js",
+    "test": "tsx src/tests/test_ai.ts",
+    "db:push": "prisma db push"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "packageManager": "pnpm@10.13.1",
   "dependencies": {
+    "@dataweave/core": "workspace:*",
+    "@prisma/client": "^6.5.0",
     "cors": "^2.8.6",
     "csv-parser": "^3.0.0",
     "dotenv": "^17.4.2",
@@ -22,6 +26,12 @@
     "multer": "^1.4.5-lts.1"
   },
   "devDependencies": {
-    "nodemon": "^3.1.14"
+    "@types/cors": "^2.8.17",
+    "@types/express": "^5.0.0",
+    "@types/multer": "^1.4.12",
+    "@types/node": "^22.0.0",
+    "prisma": "^6.5.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.7.2"
   }
 }
