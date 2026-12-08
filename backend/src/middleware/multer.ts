@@ -21,7 +21,7 @@ const storage = multer.diskStorage({
 
 const fileFilter = (_req: Request, file: Express.Multer.File, cb: FileFilterCallback) => {
   const ext = path.extname(file.originalname).toLowerCase();
-  const allowedExt = [".csv", ".tsv", ".json", ".jsonl", ".ndjson"];
+  const allowedExt = [".csv", ".tsv", ".xlsx", ".xls", ".json", ".jsonl", ".ndjson"];
   const allowedMime = [
     "text/csv",
     "text/tab-separated-values",
@@ -29,6 +29,7 @@ const fileFilter = (_req: Request, file: Express.Multer.File, cb: FileFilterCall
     "application/json",
     "application/x-ndjson",
     "application/vnd.ms-excel",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     "application/csv",
     "text/x-csv",
     "application/octet-stream",
@@ -37,7 +38,7 @@ const fileFilter = (_req: Request, file: Express.Multer.File, cb: FileFilterCall
   if (allowedExt.includes(ext) || allowedMime.includes(file.mimetype)) {
     cb(null, true);
   } else {
-    cb(new Error("Invalid file type. Allowed formats: .csv, .tsv, .json, .jsonl"));
+    cb(new Error("Invalid file type. Allowed formats: .csv, .tsv, .xlsx, .xls, .json, .jsonl"));
   }
 };
 
