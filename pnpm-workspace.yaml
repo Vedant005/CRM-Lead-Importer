@@ -1,0 +1,9 @@
+packages:
+  - "packages/*"
+  - "apps/*"
+  - "backend"
+  - "frontend"
+
+onlyBuiltDependencies:
+  - "@prisma/engines"
+  - "prisma"
