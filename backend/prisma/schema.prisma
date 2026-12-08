@@ -1,0 +1,69 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model TargetSchemaRecord {
+  id             String   @id
+  name           String
+  description    String?
+  version        Int      @default(1)
+  definitionJson String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model MappingMemory {
+  id              String   @id @default(cuid())
+  schemaId        String
+  headerSignature String
+  planJson        String
+  confidence      Float
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([schemaId, headerSignature])
+}
+
+model ImportJob {
+  id               String           @id
+  schemaId         String
+  filename         String?
+  status           String           @default("completed")
+  totalRows        Int              @default(0)
+  importedCount    Int              @default(0)
+  skippedCount     Int              @default(0)
+  quarantinedCount Int              @default(0)
+  metricsJson      String?
+  error            String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  normalizedRows   NormalizedRow[]
+  quarantinedRows  QuarantinedRow[]
+}
+
+model NormalizedRow {
+  id         String    @id @default(cuid())
+  jobId      String
+  rowIndex   Int
+  dataJson   String
+  confidence Float     @default(1.0)
+  tierUsed   String    @default("deterministic")
+  job        ImportJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+}
+
+model QuarantinedRow {
+  id          String    @id @default(cuid())
+  jobId       String
+  rowIndex    Int
+  draftJson   String
+  rawJson     String
+  reasonsJson String
+  confidence  Float     @default(0.0)
+  resolved    Boolean   @default(false)
+  job         ImportJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+}
