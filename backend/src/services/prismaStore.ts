@@ -71,6 +71,30 @@ export class PrismaStore {
         CONSTRAINT "QuarantinedRow_jobId_fkey" FOREIGN KEY ("jobId") REFERENCES "ImportJob" ("id") ON DELETE CASCADE ON UPDATE CASCADE
       );
     `);
+    await this.prisma.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS "ConnectorSetting" (
+        "id" TEXT NOT NULL PRIMARY KEY,
+        "name" TEXT NOT NULL,
+        "connectorType" TEXT NOT NULL,
+        "configJson" TEXT NOT NULL,
+        "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        "updatedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+    await this.prisma.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS "DeliveryAttempt" (
+        "id" TEXT NOT NULL PRIMARY KEY,
+        "jobId" TEXT NOT NULL,
+        "connectorType" TEXT NOT NULL,
+        "idempotencyKey" TEXT NOT NULL,
+        "success" BOOLEAN NOT NULL,
+        "deliveredCount" INTEGER NOT NULL,
+        "failedCount" INTEGER NOT NULL,
+        "details" TEXT,
+        "errorsJson" TEXT,
+        "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
   }
 
   async loadAllSchemas(): Promise<TargetSchema[]> {
@@ -307,5 +331,65 @@ export class PrismaStore {
         },
       }),
     ]);
+  }
+
+  async listConnectorSettings() {
+    const rows = await this.prisma.connectorSetting.findMany({ orderBy: { createdAt: "desc" } });
+    return rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      connectorType: r.connectorType,
+      config: JSON.parse(r.configJson) as Record<string, unknown>,
+      createdAt: r.createdAt,
+    }));
+  }
+
+  async saveConnectorSetting(id: string, name: string, connectorType: string, config: Record<string, unknown>) {
+    await this.prisma.connectorSetting.upsert({
+      where: { id },
+      update: { name, connectorType, configJson: JSON.stringify(config) },
+      create: { id, name, connectorType, configJson: JSON.stringify(config) },
+    });
+    return { id, name, connectorType, config };
+  }
+
+  async deleteConnectorSetting(id: string): Promise<void> {
+    await this.prisma.connectorSetting.delete({ where: { id } }).catch(() => undefined);
+  }
+
+  async recordDeliveryAttempt(input: {
+    jobId: string;
+    connectorType: string;
+    idempotencyKey: string;
+    success: boolean;
+    deliveredCount: number;
+    failedCount: number;
+    details?: string;
+    errors?: string[];
+  }) {
+    return this.prisma.deliveryAttempt.create({
+      data: {
+        jobId: input.jobId,
+        connectorType: input.connectorType,
+        idempotencyKey: input.idempotencyKey,
+        success: input.success,
+        deliveredCount: input.deliveredCount,
+        failedCount: input.failedCount,
+        details: input.details || null,
+        errorsJson: input.errors ? JSON.stringify(input.errors) : null,
+      },
+    });
+  }
+
+  async listDeliveryAttempts(jobId?: string) {
+    const rows = await this.prisma.deliveryAttempt.findMany({
+      where: jobId ? { jobId } : undefined,
+      orderBy: { createdAt: "desc" },
+      take: 30,
+    });
+    return rows.map((r) => ({
+      ...r,
+      errors: r.errorsJson ? (JSON.parse(r.errorsJson) as string[]) : [],
+    }));
   }
 }
