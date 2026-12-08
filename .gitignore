@@ -1,1 +1,8 @@
+node_modules/
+dist/
+.next/
+.dataweave/
+*.tsbuildinfo
+*.db
+*.db-journal
 MARKETING_KIT.md

@@ -1,0 +1,16 @@
+{
+  "name": "dataweave-universal",
+  "version": "2.0.0",
+  "private": true,
+  "description": "DataWeave Universal — Multi-modal AI Data Ingestion Platform (Web Studio, REST API, Dual MCP, Embeddable Widget)",
+  "packageManager": "pnpm@10.13.1",
+  "scripts": {
+    "build": "pnpm -r --if-present build",
+    "test": "pnpm --filter @dataweave/core test && pnpm --filter backend test",
+    "dev:api": "pnpm --filter backend dev",
+    "dev:web": "pnpm --filter frontend dev"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2"
+  }
+}
