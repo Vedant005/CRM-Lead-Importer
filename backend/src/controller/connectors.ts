@@ -3,6 +3,16 @@ import { NextFunction, Request, Response } from "express";
 import { ConnectorType } from "@dataweave/connectors";
 import { connectorRegistry, initEngine, prismaStore } from "../services/engine.js";
 
+export const createPublishableKey = (_req: Request, res: Response): void => {
+  const key = `dw_pub_${crypto.randomBytes(16).toString("hex")}`;
+  res.status(201).json({
+    success: true,
+    publishableKey: key,
+    header: "X-DataWeave-Key",
+    createdAt: new Date().toISOString(),
+  });
+};
+
 export const listConnectorTypes = (_req: Request, res: Response): void => {
   res.json({ success: true, types: connectorRegistry.list() });
 };
