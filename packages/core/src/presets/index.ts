@@ -1,0 +1,138 @@
+import { TargetSchema } from "../schema/types.js";
+
+export const DATAWEAVE_CRM_SCHEMA: TargetSchema = {
+  id: "dataweave_crm_v1",
+  name: "DataWeave CRM Leads",
+  description: "Built-in DataWeave Real Estate & Sales CRM lead schema (backward-compatible preset).",
+  version: 1,
+  dedupeKey: ["email", "mobile_without_country_code"],
+  skipRules: [
+    {
+      type: "require_any_of",
+      fields: ["email", "mobile_without_country_code"],
+      reason: "Missing both email and mobile number",
+    },
+  ],
+  fields: [
+    {
+      key: "created_at",
+      label: "Created At",
+      type: "date",
+      description: "Lead creation timestamp (ISO 8601)",
+      aliases: ["created", "date", "timestamp", "submitted_at", "lead_date"],
+      transforms: ["trim", "iso_date"],
+    },
+    {
+      key: "name",
+      label: "Full Name",
+      type: "string",
+      description: "Full name of lead / prospect / customer",
+      aliases: ["full_name", "lead_name", "customer_name", "prospect", "contact_name"],
+      transforms: ["trim"],
+    },
+    {
+      key: "email",
+      label: "Email",
+      type: "email",
+      description: "Primary email address",
+      aliases: ["email_address", "primary_mail", "e-mail", "mail", "electronic_mail"],
+      transforms: ["trim", "lowercase"],
+      pii: true,
+    },
+    {
+      key: "country_code",
+      label: "Country Code",
+      type: "string",
+      description: "Phone prefix with + (e.g. +91, +1)",
+      defaultValue: "+91",
+      aliases: ["dial_code", "prefix"],
+      transforms: ["trim", "country_code"],
+    },
+    {
+      key: "mobile_without_country_code",
+      label: "Mobile Number",
+      type: "phone",
+      description: "Local mobile digits without country code",
+      aliases: ["mobile", "phone", "phone_number", "mob", "cellular", "contact_no", "phone_no"],
+      transforms: ["local_phone"],
+      pii: true,
+    },
+    { key: "company", label: "Company", type: "string", aliases: ["organization", "org", "business", "account"], transforms: ["trim"] },
+    { key: "city", label: "City", type: "string", aliases: ["location", "town"], transforms: ["trim"] },
+    { key: "state", label: "State", type: "string", aliases: ["province", "region"], transforms: ["trim"] },
+    { key: "country", label: "Country", type: "string", aliases: ["nation"], transforms: ["trim"] },
+    { key: "lead_owner", label: "Lead Owner", type: "string", aliases: ["owner", "agent", "sales_rep", "assigned_to"], transforms: ["trim"] },
+    {
+      key: "crm_status",
+      label: "CRM Status",
+      type: "enum",
+      enumValues: ["GOOD_LEAD_FOLLOW_UP", "DID_NOT_CONNECT", "BAD_LEAD", "SALE_DONE"],
+      defaultValue: "GOOD_LEAD_FOLLOW_UP",
+      aliases: ["status", "lead_status", "stage", "disposition"],
+      transforms: ["enum_match"],
+    },
+    { key: "crm_note", label: "CRM Notes", type: "string", aliases: ["notes", "remarks", "comments", "feedback"], transforms: ["trim"] },
+    {
+      key: "data_source",
+      label: "Data Source",
+      type: "enum",
+      enumValues: ["leads_on_demand", "meridian_tower", "eden_park", "varah_swamy", "sarjapur_plots"],
+      defaultValue: "",
+      aliases: ["source", "campaign", "project", "ad_campaign", "utmsource"],
+      transforms: ["enum_match"],
+    },
+    { key: "possession_time", label: "Possession Time", type: "string", aliases: ["possession", "timeline", "move_in"], transforms: ["trim"] },
+    { key: "description", label: "Description", type: "string", aliases: ["details", "requirements", "ad_name"], transforms: ["trim"] },
+  ],
+};
+
+export const GENERIC_CONTACTS_SCHEMA: TargetSchema = {
+  id: "generic_contacts_v1",
+  name: "Universal Contacts & Accounts",
+  description: "General-purpose B2B/B2C contact directory schema.",
+  version: 1,
+  dedupeKey: ["email"],
+  skipRules: [{ type: "require_any_of", fields: ["email", "phone"], reason: "Contact must have at least an email or phone" }],
+  fields: [
+    { key: "full_name", label: "Full Name", type: "string", required: true, aliases: ["name", "contact"] },
+    { key: "email", label: "Email", type: "email", aliases: ["mail", "e-mail"], transforms: ["trim", "lowercase"], pii: true },
+    { key: "phone", label: "Phone (E.164)", type: "phone", aliases: ["mobile", "tel", "phone_number"], transforms: ["e164_phone"], pii: true },
+    { key: "company", label: "Company", type: "string", aliases: ["organization", "org"] },
+    { key: "title", label: "Job Title", type: "string", aliases: ["role", "designation", "position"] },
+    { key: "website", label: "Website", type: "url", aliases: ["url", "domain"] },
+    { key: "country", label: "Country", type: "string" },
+    { key: "notes", label: "Notes", type: "string", aliases: ["comments", "remarks"] },
+  ],
+};
+
+export const ECOMMERCE_ORDERS_SCHEMA: TargetSchema = {
+  id: "ecommerce_orders_v1",
+  name: "E-Commerce Orders",
+  description: "Normalize marketplace/Shopify/CSV order exports into a unified order schema.",
+  version: 1,
+  dedupeKey: ["order_id"],
+  skipRules: [{ type: "require_any_of", fields: ["order_id", "customer_email"], reason: "Order must have an order_id or customer_email" }],
+  fields: [
+    { key: "order_id", label: "Order ID", type: "string", required: true, aliases: ["id", "order_no", "invoice_id"] },
+    { key: "order_date", label: "Order Date", type: "date", aliases: ["created_at", "date"], transforms: ["iso_date"] },
+    { key: "customer_name", label: "Customer Name", type: "string", aliases: ["name", "buyer"] },
+    { key: "customer_email", label: "Customer Email", type: "email", aliases: ["email"], transforms: ["trim", "lowercase"], pii: true },
+    { key: "total_amount", label: "Total Amount", type: "number", aliases: ["amount", "total", "price"], transforms: ["number_parse"] },
+    { key: "currency", label: "Currency", type: "string", defaultValue: "USD", transforms: ["trim", "uppercase"] },
+    {
+      key: "fulfillment_status",
+      label: "Status",
+      type: "enum",
+      enumValues: ["PENDING", "PROCESSING", "SHIPPED", "DELIVERED", "CANCELLED", "REFUNDED"],
+      defaultValue: "PENDING",
+      aliases: ["status", "order_status"],
+      transforms: ["enum_match"],
+    },
+  ],
+};
+
+export const BUILTIN_SCHEMAS: TargetSchema[] = [
+  DATAWEAVE_CRM_SCHEMA,
+  GENERIC_CONTACTS_SCHEMA,
+  ECOMMERCE_ORDERS_SCHEMA,
+];

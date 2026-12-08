@@ -41,13 +41,38 @@ export interface PreviewData {
   rows: Record<string, string>[];
 }
 
+export interface SchemaField {
+  key: string;
+  label: string;
+  type: "string" | "number" | "boolean" | "email" | "phone" | "date" | "enum" | "url";
+  required?: boolean;
+  description?: string;
+  enumValues?: string[];
+  aliases?: string[];
+  transforms?: string[];
+  pii?: boolean;
+}
+
+export interface TargetSchema {
+  id: string;
+  name: string;
+  description?: string;
+  version: number;
+  fields: SchemaField[];
+  dedupeKey?: string[];
+}
+
 export interface ImportResult {
   success: boolean;
+  jobId?: string;
+  schemaId?: string;
   totalProcessed: number;
   importedCount: number;
   skippedCount: number;
+  quarantinedCount?: number;
   imported: CRMLeadRecord[];
   skipped: (CRMLeadRecord & { _skip_reason?: string })[];
+  quarantined?: Array<Record<string, unknown>>;
   metadata?: {
     totalBatches: number;
     processedBatches: number;
