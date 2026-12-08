@@ -2,9 +2,10 @@ import fs from "fs";
 import path from "path";
 import { Readable } from "stream";
 import csv from "csv-parser";
+import * as XLSX from "xlsx";
 
 export interface ParsedDataset {
-  format: "csv" | "tsv" | "json" | "jsonl";
+  format: "csv" | "tsv" | "json" | "jsonl" | "xlsx";
   headers: string[];
   preview: Record<string, string>[];
   totalRows: number;
@@ -88,12 +89,31 @@ export async function parseDatasetFromString(
   return parseDelimitedStream(Readable.from([clean]), format === "tsv" ? "\t" : ",", format);
 }
 
+export function parseWorkbookBuffer(buffer: Buffer): ParsedDataset {
+  const workbook = XLSX.read(buffer, { type: "buffer" });
+  const firstSheetName = workbook.SheetNames[0];
+  if (!firstSheetName) {
+    return { format: "xlsx", headers: [], preview: [], totalRows: 0, rows: [] };
+  }
+  const sheet = workbook.Sheets[firstSheetName];
+  const rawRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: "" });
+  const rows = rawRows.map(normalizeRow);
+  const headerSet = new Set<string>();
+  rows.forEach((r) => Object.keys(r).forEach((k) => headerSet.add(k)));
+  const headers = Array.from(headerSet);
+  return { format: "xlsx", headers, preview: rows.slice(0, 10), totalRows: rows.length, rows };
+}
+
 export async function parseDatasetFile(
   filePath: string,
   autoCleanup: boolean = false
 ): Promise<ParsedDataset> {
   try {
     const ext = path.extname(filePath).toLowerCase();
+    if (ext === ".xlsx" || ext === ".xls") {
+      const buf = await fs.promises.readFile(filePath);
+      return parseWorkbookBuffer(buf);
+    }
     if (ext === ".json" || ext === ".jsonl" || ext === ".ndjson") {
       const content = await fs.promises.readFile(filePath, "utf-8");
       return await parseDatasetFromString(content, filePath);

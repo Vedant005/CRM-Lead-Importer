@@ -23,6 +23,7 @@ export interface HybridPipelineOptions {
   jobId?: string;
   batchSize?: number;
   confidenceThreshold?: number;
+  fuzzyDedupeThreshold?: number;
   redactPii?: boolean;
   skipLlm?: boolean;
   cachedPlan?: MappingPlan;
@@ -378,7 +379,11 @@ Set needsRowLevelLLM: true ONLY if a mapped column contains messy unstructured p
     }
 
     const rawImported = tier2Results.filter((r) => r.status === "imported");
-    const { unique: imported, dedupedCount } = dedupeRecords(rawImported, schema);
+    const { unique: imported, dedupedCount } = dedupeRecords(
+      rawImported,
+      schema,
+      options.fuzzyDedupeThreshold
+    );
     const skipped = tier2Results.filter((r) => r.status === "skipped");
     const quarantined = tier2Results.filter((r) => r.status === "quarantined");
 
