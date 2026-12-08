@@ -6,10 +6,11 @@
   "packageManager": "pnpm@10.13.1",
   "scripts": {
     "build": "pnpm -r --if-present build",
-    "test": "pnpm --filter @dataweave/core test && pnpm --filter backend test",
+    "test": "pnpm --filter @dataweave/core test && pnpm --filter @dataweave/connectors test && pnpm --filter @dataweave/mcp test && pnpm --filter backend test",
     "eval": "pnpm --filter @dataweave/core eval",
     "dev:api": "pnpm --filter backend dev",
-    "dev:web": "pnpm --filter frontend dev"
+    "dev:web": "pnpm --filter frontend dev",
+    "dev:mcp": "pnpm --filter @dataweave/mcp start"
   },
   "devDependencies": {
     "typescript": "^5.7.2"
