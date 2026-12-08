@@ -1,4 +1,5 @@
 import { PrismaClient } from "@prisma/client";
+import { ConnectorRegistry } from "@dataweave/connectors";
 import {
   BUILTIN_SCHEMAS,
   HybridPipeline,
@@ -10,6 +11,7 @@ import { PrismaStore } from "./prismaStore.js";
 export const prisma = new PrismaClient();
 export const prismaStore = new PrismaStore(prisma);
 export const schemaRegistry = new SchemaRegistry(BUILTIN_SCHEMAS);
+export const connectorRegistry = new ConnectorRegistry();
 export const modelRouter = new ModelRouter();
 export const hybridPipeline = new HybridPipeline(schemaRegistry, modelRouter);
 
