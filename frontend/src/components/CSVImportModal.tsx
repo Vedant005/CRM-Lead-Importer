@@ -87,9 +87,9 @@ export const CSVImportModal: React.FC<CSVImportModalProps> = ({
   };
 
   const handleFileSelect = async (file: File) => {
-    const allowed = [".csv", ".tsv", ".json", ".jsonl", ".ndjson"];
+    const allowed = [".csv", ".tsv", ".xlsx", ".xls", ".json", ".jsonl", ".ndjson"];
     if (!allowed.some((ext) => file.name.toLowerCase().endsWith(ext))) {
-      setErrorMessage("Please select a valid .csv, .tsv, .json, or .jsonl file.");
+      setErrorMessage("Please select a valid .csv, .tsv, .xlsx, .xls, .json, or .jsonl file.");
       return;
     }
 
