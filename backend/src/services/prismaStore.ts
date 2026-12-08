@@ -137,6 +137,68 @@ export class PrismaStore {
     });
   }
 
+  async createPendingJob(
+    jobId: string,
+    schemaId: string,
+    filename: string | undefined,
+    totalRows: number
+  ): Promise<void> {
+    await this.prisma.importJob.create({
+      data: {
+        id: jobId,
+        schemaId,
+        filename: filename || null,
+        status: "queued",
+        totalRows,
+      },
+    });
+  }
+
+  async markJobProcessing(jobId: string): Promise<void> {
+    await this.prisma.importJob.update({
+      where: { id: jobId },
+      data: { status: "processing" },
+    });
+  }
+
+  async completeJob(result: PipelineResult): Promise<void> {
+    await this.prisma.importJob.update({
+      where: { id: result.jobId },
+      data: {
+        status: "completed",
+        totalRows: result.metrics.totalRows,
+        importedCount: result.metrics.importedCount,
+        skippedCount: result.metrics.skippedCount,
+        quarantinedCount: result.metrics.quarantinedCount,
+        metricsJson: JSON.stringify(result.metrics),
+        normalizedRows: {
+          create: result.imported.map((item) => ({
+            rowIndex: item.index,
+            dataJson: JSON.stringify(item.record),
+            confidence: item.confidence,
+            tierUsed: item.tierUsed,
+          })),
+        },
+        quarantinedRows: {
+          create: result.quarantined.map((item) => ({
+            rowIndex: item.index,
+            draftJson: JSON.stringify(item.record),
+            rawJson: JSON.stringify(item.raw),
+            reasonsJson: JSON.stringify(item.quarantineReasons || []),
+            confidence: item.confidence,
+          })),
+        },
+      },
+    });
+  }
+
+  async failJob(jobId: string, error: string): Promise<void> {
+    await this.prisma.importJob.update({
+      where: { id: jobId },
+      data: { status: "failed", error },
+    });
+  }
+
   async saveJobResult(result: PipelineResult, filename?: string): Promise<void> {
     await this.prisma.importJob.create({
       data: {
@@ -168,5 +230,82 @@ export class PrismaStore {
         },
       },
     });
+  }
+
+  async listJobs(limit = 30) {
+    const jobs = await this.prisma.importJob.findMany({
+      orderBy: { createdAt: "desc" },
+      take: limit,
+    });
+    return jobs.map((j) => ({
+      ...j,
+      metrics: j.metricsJson ? JSON.parse(j.metricsJson) : null,
+    }));
+  }
+
+  async getJobDetail(jobId: string) {
+    const job = await this.prisma.importJob.findUnique({
+      where: { id: jobId },
+      include: {
+        normalizedRows: { orderBy: { rowIndex: "asc" } },
+        quarantinedRows: { orderBy: { rowIndex: "asc" } },
+      },
+    });
+    if (!job) return null;
+    return {
+      ...job,
+      metrics: job.metricsJson ? JSON.parse(job.metricsJson) : null,
+      normalizedRows: job.normalizedRows.map((r) => ({
+        id: r.id,
+        rowIndex: r.rowIndex,
+        confidence: r.confidence,
+        tierUsed: r.tierUsed,
+        data: JSON.parse(r.dataJson) as Record<string, unknown>,
+      })),
+      quarantinedRows: job.quarantinedRows.map((r) => ({
+        id: r.id,
+        rowIndex: r.rowIndex,
+        confidence: r.confidence,
+        resolved: r.resolved,
+        draft: JSON.parse(r.draftJson) as Record<string, unknown>,
+        raw: JSON.parse(r.rawJson) as Record<string, unknown>,
+        reasons: JSON.parse(r.reasonsJson) as string[],
+      })),
+    };
+  }
+
+  async resolveQuarantinedRow(
+    jobId: string,
+    rowId: string,
+    updatedData: Record<string, unknown>
+  ): Promise<void> {
+    const qRow = await this.prisma.quarantinedRow.findFirst({
+      where: { id: rowId, jobId },
+    });
+    if (!qRow) throw new Error(`Quarantined row '${rowId}' not found`);
+    if (qRow.resolved) return;
+
+    await this.prisma.$transaction([
+      this.prisma.quarantinedRow.update({
+        where: { id: rowId },
+        data: { resolved: true, draftJson: JSON.stringify(updatedData) },
+      }),
+      this.prisma.normalizedRow.create({
+        data: {
+          jobId,
+          rowIndex: qRow.rowIndex,
+          dataJson: JSON.stringify(updatedData),
+          confidence: 1.0,
+          tierUsed: "human_verified",
+        },
+      }),
+      this.prisma.importJob.update({
+        where: { id: jobId },
+        data: {
+          importedCount: { increment: 1 },
+          quarantinedCount: { decrement: 1 },
+        },
+      }),
+    ]);
   }
 }
