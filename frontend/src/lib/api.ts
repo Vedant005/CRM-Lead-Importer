@@ -103,3 +103,131 @@ export async function inferSchemaFromJson(
 export async function deleteSchemaById(id: string): Promise<void> {
   await fetch(`${API_BASE_URL}/schemas/${id}`, { method: "DELETE" });
 }
+
+export interface JobSummary {
+  id: string;
+  schemaId: string;
+  filename: string | null;
+  status: string;
+  totalRows: number;
+  importedCount: number;
+  skippedCount: number;
+  quarantinedCount: number;
+  createdAt: string;
+  metrics?: {
+    deterministicRows?: number;
+    llmRows?: number;
+    totalTokens?: number;
+    durationMs?: number;
+    cacheHit?: boolean;
+  } | null;
+}
+
+export interface QuarantinedRowItem {
+  id: string;
+  rowIndex: number;
+  confidence: number;
+  resolved: boolean;
+  draft: Record<string, unknown>;
+  raw: Record<string, unknown>;
+  reasons: string[];
+}
+
+export interface JobDetail extends JobSummary {
+  normalizedRows: Array<{
+    id: string;
+    rowIndex: number;
+    confidence: number;
+    tierUsed: string;
+    data: Record<string, unknown>;
+  }>;
+  quarantinedRows: QuarantinedRowItem[];
+}
+
+export async function startAsyncImport(
+  headers: string[],
+  rows: Record<string, string>[],
+  schemaId: string = "dataweave_crm_v1",
+  filename?: string,
+  redactPii: boolean = false,
+  onProgress?: (msg: string) => void
+): Promise<ImportResult> {
+  const res = await fetch(`${API_BASE_URL}/jobs`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ headers, rows, schemaId, filename, redactPii }),
+  });
+  const initData = await res.json();
+  if (!res.ok || !initData.success) {
+    throw new Error(initData.message || "Failed to enqueue import job");
+  }
+
+  return new Promise((resolve, reject) => {
+    const es = new EventSource(`${API_BASE_URL}/jobs/${initData.jobId}/events`);
+    es.onmessage = (event) => {
+      const payload = JSON.parse(event.data);
+      if (payload.message && onProgress) {
+        onProgress(payload.message);
+      }
+      if (payload.phase === "complete" && payload.result) {
+        es.close();
+        const r = payload.result;
+        resolve({
+          success: true,
+          jobId: r.jobId,
+          schemaId: r.schemaId,
+          totalProcessed: r.metrics.totalRows,
+          importedCount: r.imported.length,
+          skippedCount: r.skipped.length,
+          quarantinedCount: r.quarantined.length,
+          imported: r.imported.map((item: any) => ({
+            ...item.record,
+            _original_index: item.index,
+          })),
+          skipped: r.skipped.map((item: any) => ({
+            ...item.record,
+            _skip_reason: item.skipReason,
+            _original_index: item.index,
+          })),
+          quarantined: r.quarantined,
+        });
+      } else if (payload.phase === "error") {
+        es.close();
+        reject(new Error(payload.error || "Async import job failed"));
+      }
+    };
+    es.onerror = () => {
+      es.close();
+      reject(new Error("Lost SSE connection to import job stream"));
+    };
+  });
+}
+
+export async function fetchJobs(): Promise<JobSummary[]> {
+  const res = await fetch(`${API_BASE_URL}/jobs`);
+  const data = await res.json();
+  return data.jobs || [];
+}
+
+export async function fetchJobDetail(jobId: string): Promise<JobDetail> {
+  const res = await fetch(`${API_BASE_URL}/jobs/${jobId}`);
+  const data = await res.json();
+  if (!res.ok || !data.success) throw new Error(data.message || "Failed to fetch job");
+  return data.job;
+}
+
+export async function resolveQuarantinedRow(
+  jobId: string,
+  rowId: string,
+  data: Record<string, unknown>
+): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/jobs/${jobId}/quarantine/${rowId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ data }),
+  });
+  const json = await res.json();
+  if (!res.ok || !json.success) {
+    throw new Error(json.errors?.join(", ") || json.message || "Validation failed");
+  }
+}
