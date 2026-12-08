@@ -16,6 +16,7 @@
   "license": "ISC",
   "packageManager": "pnpm@10.13.1",
   "dependencies": {
+    "@dataweave/connectors": "workspace:*",
     "@dataweave/core": "workspace:*",
     "@prisma/client": "^6.5.0",
     "cors": "^2.8.6",
